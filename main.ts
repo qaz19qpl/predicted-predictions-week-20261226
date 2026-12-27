@@ -9,6 +9,8 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { parseBindFile } from "./guard.ts";
+
 const here = dirname(fileURLToPath(import.meta.url));
 
 // In the sandbox the repository is mounted at /bot; locally the file sits
@@ -24,9 +26,13 @@ const payload = readFileSync(source);
 
 // Sanity-check the receipt shape before handing it over; a malformed file
 // would fail the bind gate anyway, and failing loudly here is clearer.
-const parsed = JSON.parse(payload.toString("utf8"));
-if (!parsed.handle || !parsed.order || !parsed.receipt?.signature) {
-  console.error("PREDICTED.json is missing handle, order, or receipt.signature");
+// The guard also checks the receipt names this order and agent, and that
+// the order carries a well-formed mf1: bind nonce.
+let parsed;
+try {
+  parsed = parseBindFile(payload);
+} catch (err) {
+  console.error((err as Error).message);
   process.exit(1);
 }
 
